@@ -38,6 +38,7 @@ var defaults = map[string]any{
 
 	"scan.devices.enabled":         true,
 	"scan.devices.interval":        "5m",
+	"scan.devices.method":          string(scanner.MethodICMP),
 	"scan.devices.rate":            1000,
 	"scan.devices.rounds":          2,
 	"scan.devices.wait":            "2s",

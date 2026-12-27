@@ -124,11 +124,17 @@ func run(args []string) error {
 		return fmt.Errorf("initialize auth: %w", err)
 	}
 
+	method, err := scanner.ParseMethod(cfg.Scan.Devices.Method)
+	if err != nil {
+		return fmt.Errorf("scan.devices.method: %w", err)
+	}
+
 	// The scanner the poller sweeps with comes from config: nobody is at a
 	// terminal to pass rates to a sweep that runs on a timer. The scan
 	// command builds its own from its flags, which are per-invocation.
 	sweeper := scanner.New(
 		log,
+		scanner.WithMethod(method),
 		scanner.WithRate(cfg.Scan.Devices.Rate),
 		scanner.WithRounds(cfg.Scan.Devices.Rounds),
 		scanner.WithWait(cfg.Scan.Devices.Wait),

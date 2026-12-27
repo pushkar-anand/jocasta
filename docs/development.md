@@ -192,7 +192,7 @@ messages, as `cliff.toml` sets. To give a minor release highlights, merge
 ## Layout
 
 - `cmd/jocasta`: CLI entry point.
-- `internal/scanner`: the ICMP sweep, and the reverse DNS, mDNS, NetBIOS,
+- `internal/scanner`: the ICMP and ARP sweep, and the reverse DNS, mDNS, NetBIOS,
   DNS-SD and SSDP lookups that name the hosts that answer.
 - `internal/plugin`: sources other than the sweep (RouterOS, OpenWrt,
   NetFlow, Technitium, Pi-hole, AdGuard Home).

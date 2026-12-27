@@ -124,8 +124,13 @@ type (
 		Source string `koanf:"source"`
 
 		Devices struct {
-			Enabled      bool          `koanf:"enabled"`
-			Interval     time.Duration `koanf:"interval"`
+			Enabled  bool          `koanf:"enabled"`
+			Interval time.Duration `koanf:"interval"`
+
+			// Method is what counts as proof that a host is up. See
+			// scanner.ParseMethod for the names.
+			Method string `koanf:"method"`
+
 			Rate         int           `koanf:"rate"`
 			Rounds       int           `koanf:"rounds"`
 			Wait         time.Duration `koanf:"wait"`

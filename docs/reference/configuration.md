@@ -86,9 +86,10 @@ Once an hour, Jocasta deletes the records that are older than their window.
 | `scan.source` | string | `sweep:<hostname>` | Any name | The source name of the sweeps that run at each interval. Set it in a container, where the host name changes on every run. A new name starts a new source. Past scans stay under the old name. |
 | `scan.devices.enabled` | bool | `true` | `true`, `false` | Sweeps `networks` on a timer. |
 | `scan.devices.interval` | duration | `5m` | A duration | How often the sweep runs. |
+| `scan.devices.method` | string | `icmp` | `icmp`, `arp` | What counts as proof that a device is up. `icmp` is a reply to a ping. `arp` is a reply to a ping or an ARP answer. So it also finds devices that block ping. `arp` works only on Linux and needs host networking. On another system, Jocasta does not start with it. See [Find devices that block ping](../concepts.md#find-devices-that-block-ping). |
 | `scan.devices.rate` | int | `1000` | A whole number | The most ICMP probes sent per second. |
 | `scan.devices.rounds` | int | `2` | A whole number | The number of probes to each address before Jocasta counts the address as down. |
-| `scan.devices.wait` | duration | `2s` | A duration | How long to wait for replies after the last probe. |
+| `scan.devices.wait` | duration | `2s` | A duration | How long to wait for replies after the last probe. With the `arp` method, the sweep can wait up to 10 seconds, until the kernel finishes its ARP checks. |
 | `scan.devices.resolve_names` | bool | `true` | `true`, `false` | Looks up reverse DNS for each address that answered. See [Name devices](../naming.md). |
 | `scan.devices.resolve_macs` | bool | `true` | `true`, `false` | Reads the neighbour table for hardware addresses. |
 | `scan.devices.resolve_mdns` | bool | `true` | `true`, `false` | Asks each device without a reverse DNS name for its name over mDNS. |

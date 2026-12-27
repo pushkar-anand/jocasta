@@ -55,6 +55,12 @@ IP           MAC                VENDOR   HOSTNAME              RTT     DETAILS
 $ jocasta scan 192.0.2.0/24 --save --rate 500 --no-resolve-names
 ```
 
+A device that blocks ping is not in the table. On Linux, `--method arp` also
+finds each device on your own segment that answers ARP. Such a device shows
+`-` as its RTT. With `--json`, it has `arp_only` and no `rtt`. The command
+does not read `scan.devices.method`. See
+[Find devices that block ping](concepts.md#find-devices-that-block-ping).
+
 The sweep uses a raw ICMP socket if it can. If not, it uses an
 unprivileged datagram socket. So it runs without root. If a host has no
 reverse DNS name, the sweep asks for its name over mDNS, then NetBIOS, then

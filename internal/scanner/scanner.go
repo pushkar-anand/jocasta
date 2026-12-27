@@ -1,5 +1,6 @@
 // Package scanner finds hosts on a network. It sweeps an address range with
-// ICMP echo requests. It adds a MAC address and a hostname to each host that
+// ICMP echo requests. With [MethodARP], a host that answers only ARP also
+// counts. The package adds a MAC address and a hostname to each host that
 // answers. The hostname comes from reverse DNS. If that fails, it comes from
 // the host itself, over mDNS, NetBIOS, DNS-SD or SSDP.
 package scanner
@@ -9,10 +10,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"iter"
 	"log/slog"
 	"maps"
 	"net/netip"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -37,8 +40,12 @@ const maxSweepHosts = 65536
 type Host struct {
 	*hosts.Host
 
-	// RTT is how long the address took to answer.
+	// RTT is how long the address took to answer an echo request. It means
+	// nothing when ARPOnly is set.
 	RTT time.Duration
+
+	// ARPOnly marks an address that answered ARP but no echo request.
+	ARPOnly bool
 
 	// SeenAt is when the sweep ran. It is taken once for the whole sweep. So
 	// every host that it found has the same observation time.
@@ -63,12 +70,20 @@ type Host struct {
 // host. Without it, Go promotes [hosts.Host.MarshalJSON]. That method drops
 // every field of Host itself, with no warning.
 func (h Host) MarshalJSON() ([]byte, error) {
+	// A host that sent no echo reply has no time to report, so the field is
+	// absent.
+	var rtt *time.Duration
+	if !h.ARPOnly {
+		rtt = &h.RTT
+	}
+
 	return json.Marshal(struct {
 		Addr       netip.Addr      `json:"addr"`
 		MAC        string          `json:"mac,omitempty"`
 		Hostname   string          `json:"hostname,omitempty"`
 		NameSource string          `json:"name_source,omitempty"`
-		RTT        time.Duration   `json:"rtt"`
+		RTT        *time.Duration  `json:"rtt,omitempty"`
+		ARPOnly    bool            `json:"arp_only,omitempty"`
 		SeenAt     time.Time       `json:"seen_at"`
 		Vendor     string          `json:"vendor,omitempty"`
 		Randomised bool            `json:"randomised,omitempty"`
@@ -80,7 +95,8 @@ func (h Host) MarshalJSON() ([]byte, error) {
 		MAC:        h.MAC,
 		Hostname:   h.Hostname(),
 		NameSource: string(h.NameSource),
-		RTT:        h.RTT,
+		RTT:        rtt,
+		ARPOnly:    h.ARPOnly,
 		SeenAt:     h.SeenAt,
 		Vendor:     h.ShortName(),
 		Randomised: h.Randomised(),
@@ -94,6 +110,9 @@ func (h Host) MarshalJSON() ([]byte, error) {
 // instance is safe for concurrent use.
 type Scanner struct {
 	log *slog.Logger
+
+	// method is what counts as proof that a host is up.
+	method Method
 
 	// rounds is how many times the sweep probes an address before it calls it
 	// dead. A single lost packet on a busy wireless VLAN must not retire a
@@ -123,6 +142,10 @@ type Scanner struct {
 	dnssdGroup  netip.AddrPort
 	ssdpGroup   netip.AddrPort
 
+	// proxied has each hardware address that a sweep ignored as an ARP proxy.
+	// So only the first sweep that finds one logs it as a warning.
+	proxied sync.Map
+
 	// dnssdFailed is set while DNS-SD browses keep failing, as ssdpFailed is
 	// for SSDP searches.
 	dnssdFailed atomic.Bool
@@ -135,6 +158,12 @@ type Scanner struct {
 
 // Option configures a Scanner.
 type Option func(*Scanner)
+
+// WithMethod sets what counts as proof that a host is up. The default is
+// MethodICMP.
+func WithMethod(m Method) Option {
+	return func(s *Scanner) { s.method = m }
+}
 
 // WithRounds sets how many probes an address gets before it counts as down.
 func WithRounds(n int) Option {
@@ -206,6 +235,7 @@ func WithMACResolution(v bool) Option {
 func New(log *slog.Logger, opts ...Option) *Scanner {
 	s := &Scanner{
 		log:            log,
+		method:         MethodICMP,
 		rounds:         2,
 		wait:           2 * time.Second,
 		rate:           1000,
@@ -251,19 +281,12 @@ func (s *Scanner) Scan(ctx context.Context, p netip.Prefix) ([]Host, error) {
 		slog.Int("targets", count),
 	)
 
-	replies, err := sweep(ctx, sweepParams{
-		log:     s.log,
-		targets: targets,
-		count:   count,
-		rounds:  s.rounds,
-		wait:    s.wait,
-		rate:    s.rate,
-	})
+	replies, claims, err := s.probe(ctx, targets, count)
 	if err != nil {
 		return nil, fmt.Errorf("sweep %s: %w", p, err)
 	}
 
-	found := s.enrich(ctx, replies, time.Now())
+	found := s.enrich(ctx, replies, claims, time.Now())
 
 	s.log.DebugContext(ctx, "sweep complete",
 		slog.String("prefix", p.String()),
@@ -273,11 +296,112 @@ func (s *Scanner) Scan(ctx context.Context, p netip.Prefix) ([]Host, error) {
 	return found, nil
 }
 
+// probe finds the targets that are up. It returns the round-trip time of each
+// echo reply. With MethodARP, it also returns the hardware address of each
+// target that answered ARP, with or without an echo reply.
+func (s *Scanner) probe(
+	ctx context.Context,
+	targets iter.Seq[netip.Addr],
+	count int,
+) (map[netip.Addr]time.Duration, map[netip.Addr]string, error) {
+	params := sweepParams{
+		log:     s.log,
+		targets: targets,
+		count:   count,
+		rounds:  s.rounds,
+		wait:    s.wait,
+		rate:    s.rate,
+	}
+
+	if s.method != MethodARP {
+		replies, err := sweep(ctx, params)
+
+		return replies, nil, err
+	}
+
+	links, err := onLink()
+	if err != nil {
+		return nil, nil, err
+	}
+
+	near, far := splitOnLink(targets, links)
+	replies := make(map[netip.Addr]time.Duration)
+	claims := make(map[netip.Addr]string)
+
+	for batch := range slices.Chunk(near, arpBatch) {
+		params.targets, params.count = slices.Values(batch), len(batch)
+		params.arp = newARPWatch(readNeighbours, batch)
+
+		found, err := sweep(ctx, params)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		maps.Copy(replies, found)
+		maps.Copy(claims, params.arp.take())
+	}
+
+	for mac, n := range dropProxied(claims, replies) {
+		level := slog.LevelWarn
+		if _, seen := s.proxied.LoadOrStore(mac, struct{}{}); seen {
+			level = slog.LevelDebug
+		}
+
+		s.log.LogAttrs(ctx, level, "ignoring addresses that one device answers ARP for; it looks like proxy ARP",
+			slog.String("mac", mac),
+			slog.Int("addresses", n),
+		)
+	}
+
+	// No ARP answer comes from behind a router. There, only an echo reply
+	// counts.
+	params.targets, params.count, params.arp = slices.Values(far), len(far), nil
+
+	found, err := sweep(ctx, params)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	maps.Copy(replies, found)
+
+	return replies, claims, nil
+}
+
+// splitOnLink divides targets into those that one of links contains, and the
+// others.
+func splitOnLink(targets iter.Seq[netip.Addr], links []netip.Prefix) (near, far []netip.Addr) {
+	for addr := range targets {
+		if slices.ContainsFunc(links, func(p netip.Prefix) bool { return p.Contains(addr) }) {
+			near = append(near, addr)
+		} else {
+			far = append(far, addr)
+		}
+	}
+
+	return near, far
+}
+
 // enrich turns the addresses that answered into hosts. It adds what only a
-// probe knows to what [hosts.BuildHost] can find. at is the time of every
-// host. So one sweep is one observation.
-func (s *Scanner) enrich(ctx context.Context, replies map[netip.Addr]time.Duration, at time.Time) []Host {
-	ordered := slices.SortedFunc(maps.Keys(replies), netip.Addr.Compare)
+// probe knows to what [hosts.BuildHost] can find. replies and claims are the
+// results of probe. at is the time of every host. So one sweep is one
+// observation.
+func (s *Scanner) enrich(
+	ctx context.Context,
+	replies map[netip.Addr]time.Duration,
+	claims map[netip.Addr]string,
+	at time.Time,
+) []Host {
+	up := make(map[netip.Addr]struct{}, len(replies)+len(claims))
+
+	for addr := range replies {
+		up[addr] = struct{}{}
+	}
+
+	for addr := range claims {
+		up[addr] = struct{}{}
+	}
+
+	ordered := slices.SortedFunc(maps.Keys(up), netip.Addr.Compare)
 
 	// Hardware first. A host gets its vendor from its MAC at build time. So
 	// the MAC must be known before the host is built.
@@ -288,6 +412,10 @@ func (s *Scanner) enrich(ctx context.Context, replies map[netip.Addr]time.Durati
 
 	if s.resolveMACs {
 		table, local = s.hardware(ctx)
+
+		// The kernel can delete an entry before the sweep ends. So the answers
+		// that the sweep saw win over the table.
+		maps.Copy(table, claims)
 	}
 
 	inputs := make([]hosts.HostInput, len(ordered))
@@ -320,7 +448,9 @@ func (s *Scanner) enrich(ctx context.Context, replies map[netip.Addr]time.Durati
 	for _, h := range built {
 		addr := h.Address()
 
-		host := Host{Host: h, RTT: replies[addr], SeenAt: at, Self: self[addr]}
+		rtt, echoed := replies[addr]
+
+		host := Host{Host: h, RTT: rtt, ARPOnly: !echoed, SeenAt: at, Self: self[addr]}
 		if h.Hostname() != "" {
 			host.NameSource = dbtype.HostnameFromDNS
 		}

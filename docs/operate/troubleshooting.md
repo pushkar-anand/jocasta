@@ -19,9 +19,12 @@ days. On your own phone, turn off the private address for your home Wi-Fi.
 
 ## A device is missing
 
-The sweep finds only devices that answer ping. By default, Windows does not
-answer ping. A [router plugin](../plugins/index.md) finds such devices in the
-tables of the router.
+By default, the sweep finds only devices that answer ping. Windows does not
+answer ping, unless you allow it. On Linux, set `scan.devices.method: arp` to
+[find devices that block ping](../concepts.md#find-devices-that-block-ping)
+on the segments of the host. For the other segments, a
+[router plugin](../plugins/index.md) finds such devices in the tables of the
+router.
 
 ## "no usable ICMP socket"
 

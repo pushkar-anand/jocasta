@@ -33,7 +33,9 @@ segments that the router serves, with their names and VLAN tags.
 A scan is one recorded reading:
 
 - **Sweep.** An ICMP echo to every address in `networks`, then a name lookup
-  for each address that answers. Every 5 minutes.
+  for each address that answers. Every 5 minutes. A device that blocks ping
+  does not answer. To find it, see
+  [Find devices that block ping](#find-devices-that-block-ping).
 - **Port scan.** A TCP connection to a list of ports on every known address.
   Off until you set `scan.ports.enabled: true`, then every 6 hours. Jocasta
   also scans a new device when a sweep or a router read finds it.
@@ -43,6 +45,32 @@ A scan is one recorded reading:
 The Scans page lists them. To start a scan yourself, use
 [`jocasta scan`](cli.md#scan), [`jocasta ports`](cli.md#ports) or
 [`jocasta plugin run`](cli.md#plugin-run).
+
+### Find devices that block ping
+
+Some devices do not answer ping, but every device on your segment must answer
+ARP. On Linux, the sweep can count these answers too:
+
+```yaml
+scan:
+  devices:
+    method: "arp"
+```
+
+The sweep still pings every address, because a ping makes the kernel ask for
+the hardware address. Then it reads the answers from the neighbour table of
+the kernel. It needs no extra privileges.
+
+- It counts only answers that the kernel confirmed in the last 45 seconds.
+  So a device that left does not stay in the results.
+- It works only on the segments that the host is on, with host networking.
+  Behind a router, only ping counts. A [router plugin](plugins/index.md)
+  finds the other devices there.
+- It probes 256 addresses at a time, and waits until the kernel decides on
+  each group. A `/24` takes about 7 seconds, and a `/22` about 30 seconds.
+- A router with proxy ARP answers for addresses that no device uses. If one
+  hardware address answers for more than 8 addresses that do not answer ping,
+  the sweep ignores those addresses and logs a warning.
 
 ## Sources
 

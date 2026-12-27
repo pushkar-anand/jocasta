@@ -36,8 +36,9 @@ database in `/data`, and reads `/data/jocasta.yaml`.
 
 Use host networking. On a bridge network (`-p 8080:8080`), the sweep finds
 hosts but not their hardware addresses. Also, mDNS, DNS-SD and SSDP names do
-not arrive. A [router plugin](plugins/index.md) can supply the hardware
-addresses. Neither mode needs extra capabilities.
+not arrive. The `arp` [scan method](concepts.md#find-devices-that-block-ping)
+finds nothing more than ping there. A [router plugin](plugins/index.md) can
+supply the hardware addresses. Neither mode needs extra capabilities.
 
 Host networking reaches your network only on Linux. On macOS and Windows,
 Docker runs containers in a VM, so use the

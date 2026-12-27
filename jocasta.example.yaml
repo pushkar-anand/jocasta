@@ -58,6 +58,8 @@ scan:
   devices:
     enabled: true
     interval: "5m"
+    method: "icmp"        # icmp: hosts that answer ping; arp: also hosts that block ping but
+                          # answer ARP (Linux only, on the segments of this host)
     rate: 1000            # max ICMP probes per second
     rounds: 2             # probes per address before calling it down
     wait: "2s"            # how long to wait for replies after the last probe

@@ -59,3 +59,25 @@ func localAddrs() (map[netip.Addr]localInterface, error) {
 
 	return out, nil
 }
+
+// onLink returns the IPv4 prefixes that this host is on. The kernel resolves
+// their addresses over ARP. It reaches any other address through a router.
+func onLink() ([]netip.Prefix, error) {
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return nil, fmt.Errorf("list interface addresses: %w", err)
+	}
+
+	var out []netip.Prefix
+
+	for _, a := range addrs {
+		p, err := netip.ParsePrefix(a.String())
+		if err != nil || !p.Addr().Is4() || p.Addr().IsLoopback() {
+			continue
+		}
+
+		out = append(out, p.Masked())
+	}
+
+	return out, nil
+}

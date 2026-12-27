@@ -115,6 +115,7 @@ func TestLoadConfig(t *testing.T) {
 	assert.Equal(t, defaultSource(), cfg.Scan.Source)
 
 	// The mDNS, NetBIOS, DNS-SD and SSDP lookups are on by default.
+	assert.Equal(t, "icmp", cfg.Scan.Devices.Method)
 	assert.True(t, cfg.Scan.Devices.ResolveMDNS)
 	assert.True(t, cfg.Scan.Devices.ResolveNetBIOS)
 	assert.True(t, cfg.Scan.Devices.ResolveDNSSD)

@@ -91,6 +91,7 @@ func TestCLIScanCommandDefaults(t *testing.T) {
 
 	assert.Equal(t, "scan <target>", kCtx.Command())
 	assert.Equal(t, "192.0.2.0/24", cli.Scan.Target)
+	assert.Equal(t, "icmp", cli.Scan.Method)
 	assert.Equal(t, 1000, cli.Scan.Rate)
 	assert.Equal(t, 2, cli.Scan.Rounds)
 	assert.Equal(t, 2*time.Second, cli.Scan.Wait)
@@ -108,6 +109,7 @@ func TestCLIScanCommandCustomFlags(t *testing.T) {
 
 	cli, kCtx, err := parseCLI(t, []string{
 		"scan", "198.51.100.0/24",
+		"--method", "arp",
 		"--rate", "500",
 		"--rounds", "5",
 		"--wait", "500ms",
@@ -123,6 +125,7 @@ func TestCLIScanCommandCustomFlags(t *testing.T) {
 
 	assert.Equal(t, "scan <target>", kCtx.Command())
 	assert.Equal(t, "198.51.100.0/24", cli.Scan.Target)
+	assert.Equal(t, "arp", cli.Scan.Method)
 	assert.Equal(t, 500, cli.Scan.Rate)
 	assert.Equal(t, 5, cli.Scan.Rounds)
 	assert.Equal(t, 500*time.Millisecond, cli.Scan.Wait)
@@ -345,6 +348,20 @@ func TestOutputScanResultsTable(t *testing.T) {
 	// so the placeholder is only for addresses nothing can name.
 	assert.Contains(t, output, "192.0.2.101")
 	assert.Contains(t, output, "Google")
+}
+
+func TestOutputScanResultsARPOnlyHasNoResponseTime(t *testing.T) {
+	t.Parallel()
+
+	var buf bytes.Buffer
+
+	err := outputScanResults(&buf, []scanner.Host{
+		{Host: host("192.0.2.1", "00:00:5e:00:53:01", "host-a", ""), ARPOnly: true},
+	}, false)
+	require.NoError(t, err)
+
+	assert.Regexp(t, `host-a\s+-\s`, buf.String())
+	assert.NotContains(t, buf.String(), "µs")
 }
 
 func TestOutputScanResultsEmpty(t *testing.T) {

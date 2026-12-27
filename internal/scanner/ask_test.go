@@ -299,7 +299,7 @@ func TestEnrichAsksEachLookupInTurn(t *testing.T) {
 			s.dnssdGroup = netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), d.port())
 			s.ssdpGroup = netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), g.port())
 
-			found := s.enrich(t.Context(), replies, time.Now())
+			found := s.enrich(t.Context(), replies, nil, time.Now())
 			require.Len(t, found, 1)
 
 			assert.Equal(t, tt.wantName, found[0].Hostname())

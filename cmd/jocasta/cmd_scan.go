@@ -20,6 +20,7 @@ import (
 // ScanCmd configures a single sweep and optional inventory update.
 type ScanCmd struct {
 	Target         string        `arg:"" help:"Target CIDR prefix to sweep, for example 192.0.2.0/24."`
+	Method         string        `name:"method" help:"What counts as proof that a host is up: icmp is an echo reply; arp is an echo reply or an ARP answer, and needs Linux." enum:"icmp,arp" default:"icmp"`
 	Rate           int           `name:"rate" help:"Maximum ICMP echo probes per second." default:"1000"`
 	Rounds         int           `name:"rounds" help:"Probes per address before declaring host down." default:"2"`
 	Wait           time.Duration `name:"wait" help:"Wait duration for replies after final probe." default:"2s"`
@@ -48,7 +49,13 @@ func (s *ScanCmd) Run(
 		return fmt.Errorf("cannot read CIDR prefix %q; use an address and prefix length, such as 192.0.2.0/24: %w", s.Target, err)
 	}
 
+	method, err := scanner.ParseMethod(s.Method)
+	if err != nil {
+		return fmt.Errorf("--method: %w", err)
+	}
+
 	opts := []scanner.Option{
+		scanner.WithMethod(method),
 		scanner.WithRate(s.Rate),
 		scanner.WithRounds(s.Rounds),
 		scanner.WithWait(s.Wait),
@@ -140,7 +147,11 @@ func outputScanResults(w io.Writer, hosts []scanner.Host, asJSON bool) error {
 
 		// Truncate alone renders anything under a microsecond as "0s".
 		rtt := h.RTT.Truncate(time.Microsecond).String()
-		if h.RTT < time.Microsecond {
+
+		switch {
+		case h.ARPOnly:
+			rtt = "-"
+		case h.RTT < time.Microsecond:
 			rtt = "<1µs"
 		}
 

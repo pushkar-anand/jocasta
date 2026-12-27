@@ -19,6 +19,7 @@ import (
 
 	"golang.org/x/net/icmp"
 	"golang.org/x/net/ipv4"
+	"golang.org/x/sync/errgroup"
 )
 
 // payloadSize is the size of the echo body. The body has an 8-byte run token,
@@ -144,6 +145,10 @@ type sweepParams struct {
 	rounds  int
 	wait    time.Duration
 	rate    int
+
+	// arp collects the targets that answer ARP during the sweep. It is nil for
+	// a sweep that counts only echo replies.
+	arp *arpWatch
 }
 
 // sweep probes every target, and returns the round-trip time of the first reply
@@ -175,32 +180,37 @@ func sweep(ctx context.Context, p sweepParams) (map[netip.Addr]time.Duration, er
 		readReplies(readerCtx, p.log, c, token, res)
 	})
 
+	skip := res.answered
+	if p.arp != nil {
+		skip = func(addr netip.Addr) bool { return res.answered(addr) || p.arp.retryUseless(addr) }
+	}
+
 	// Echo IDs stay only on a raw socket. On a datagram socket, the kernel
 	// writes them again. The run token in the payload identifies the replies
 	// of this run. So here the ID is only a convention.
 	snd := sender{
 		conn:     c,
 		targets:  p.targets,
-		answered: res.answered,
+		skip:     skip,
 		token:    token,
 		id:       os.Getpid() & 0xffff,
 		interval: time.Second / time.Duration(max(p.rate, 1)),
 	}
 
-	for round := range p.rounds {
-		if round > 0 && res.count() == p.count {
-			break
-		}
-
-		if err := snd.round(ctx, round); err != nil {
-			return nil, err
-		}
+	if err := sendRounds(ctx, p, snd, res); err != nil {
+		return nil, err
 	}
 
 	// Give the last probes their full flight time before the sweep stops.
-	select {
-	case <-time.After(p.wait):
-	case <-ctx.Done():
+	if p.arp != nil {
+		if err := p.arp.settle(ctx, p.wait, arpSettle, res.answered); err != nil {
+			return nil, err
+		}
+	} else {
+		select {
+		case <-time.After(p.wait):
+		case <-ctx.Done():
+		}
 	}
 
 	stopReader()
@@ -209,25 +219,66 @@ func sweep(ctx context.Context, p sweepParams) (map[netip.Addr]time.Duration, er
 	return res.take(), ctx.Err()
 }
 
+// sendRounds runs the probe rounds of one sweep. With p.arp set, it watches the
+// neighbour table at the same time. At a low rate, a round takes longer than
+// the kernel keeps an entry confirmed.
+func sendRounds(ctx context.Context, p sweepParams, snd sender, res *results) error {
+	g, ctx := errgroup.WithContext(ctx)
+
+	watchCtx, stopWatch := context.WithCancel(ctx)
+
+	if p.arp != nil {
+		g.Go(func() error { return p.arp.watch(watchCtx) })
+	}
+
+	g.Go(func() error {
+		defer stopWatch()
+
+		for round := range p.rounds {
+			if round > 0 && res.count() == p.count {
+				break
+			}
+
+			// The skip list of a retry round must be current.
+			if round > 0 && p.arp != nil {
+				if err := p.arp.poll(); err != nil {
+					return err
+				}
+			}
+
+			if err := snd.round(ctx, round); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+
+	return g.Wait()
+}
+
 // sender writes echo requests for one sweep. Everything that it needs, except
 // the round number, is fixed for the life of the sweep.
 type sender struct {
-	conn     *conn
-	targets  iter.Seq[netip.Addr]
-	answered func(netip.Addr) bool
+	conn    *conn
+	targets iter.Seq[netip.Addr]
+
+	// skip reports whether a target needs no request in this round.
+	skip     func(netip.Addr) bool
 	token    []byte
 	id       int
 	interval time.Duration
 }
 
-// round writes one echo request to each target that did not answer yet, at the
-// configured rate. seq is the retry round, sent as the echo sequence number.
+// round writes one echo request to each target that skip does not exclude, at
+// the configured rate. seq is the retry round, sent as the echo sequence
+// number.
 func (s sender) round(ctx context.Context, seq int) error {
 	ticker := time.NewTicker(s.interval)
 	defer ticker.Stop()
 
 	for addr := range s.targets {
-		if s.answered(addr) {
+		if s.skip(addr) {
 			continue
 		}
 
