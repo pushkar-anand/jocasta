@@ -279,7 +279,12 @@ func secureHeaders(next http.Handler) http.Handler {
 		h.Set("Content-Security-Policy", csp)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
-		h.Set("Referrer-Policy", "no-referrer")
+
+		// Under no-referrer, a browser sends "Origin: null" with a form post.
+		// Over plain HTTP it sends no Sec-Fetch-Site either. So sameOrigin
+		// would refuse every form. This policy still tells other sites
+		// nothing.
+		h.Set("Referrer-Policy", "same-origin")
 
 		next.ServeHTTP(w, r)
 	})

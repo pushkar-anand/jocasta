@@ -312,7 +312,8 @@ func TestStartRoutes(t *testing.T) {
 				assert.Equal(t, csp, res.Header.Get("Content-Security-Policy"))
 				assert.Equal(t, "nosniff", res.Header.Get("X-Content-Type-Options"))
 				assert.Equal(t, "DENY", res.Header.Get("X-Frame-Options"))
-				assert.Equal(t, "no-referrer", res.Header.Get("Referrer-Policy"))
+				assert.Equal(t, "same-origin", res.Header.Get("Referrer-Policy"),
+					"no-referrer makes a browser send a null Origin, and sameOrigin refuses it")
 			})
 		}
 	})
