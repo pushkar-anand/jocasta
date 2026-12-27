@@ -171,8 +171,8 @@ type (
 	}
 
 	// Source is what every router source has, for any transport. The config
-	// of each kind embeds it. So a check for every kind reads it in the same
-	// way.
+	// of each kind embeds it, or returns it from Common. So a check for every
+	// kind reads it in the same way.
 	Source struct {
 		Enabled bool          `koanf:"enabled"`
 		Timeout time.Duration `koanf:"timeout"`
@@ -218,6 +218,32 @@ type (
 	OpenWrt struct {
 		Source    `koanf:",squash"`
 		HTTPLogin `koanf:",squash"`
+	}
+
+	// UniFi names one site of a UniFi Network Application to read devices
+	// from. The application serves only https, so there is no setting for it.
+	UniFi struct {
+		Enabled bool          `koanf:"enabled"`
+		Timeout time.Duration `koanf:"timeout"`
+
+		// Host is the address or name of the console or server, without a
+		// port.
+		Host string `koanf:"host"`
+		Port int    `koanf:"port"`
+
+		// APIKey signs each request. If it is empty, Jocasta signs in with
+		// User and Password, a local account of the application.
+		APIKey   string `koanf:"api_key"`
+		User     string `koanf:"user"`
+		Password string `koanf:"password"`
+
+		// Site is the internal name of the site. If it is empty, Jocasta
+		// reads the site "default".
+		Site string `koanf:"site"`
+
+		// Insecure skips certificate verification. Use it for the self-signed
+		// certificate that UniFi serves by default.
+		Insecure bool `koanf:"insecure"`
 	}
 
 	// NetFlow names one UDP listener for the flows that a router exports over
@@ -342,6 +368,7 @@ type (
 	Plugins struct {
 		RouterOS map[string]RouterOS `koanf:"routeros"`
 		OpenWrt  map[string]OpenWrt  `koanf:"openwrt"`
+		UniFi    map[string]UniFi    `koanf:"unifi"`
 		NetFlow  map[string]NetFlow  `koanf:"netflow"`
 
 		Technitium map[string]Technitium `koanf:"technitium"`
@@ -434,6 +461,13 @@ func (l Logger) FormatValue() logger.Format {
 // treats all kinds the same can read them from the config of any kind.
 func (s Source) Common() Source {
 	return s
+}
+
+// Common returns the settings that UniFi has in common with the other router
+// sources. A site has no switch or access point to read alone, so TopologyOnly
+// is never set.
+func (u UniFi) Common() Source {
+	return Source{Enabled: u.Enabled, Timeout: u.Timeout}
 }
 
 // PlainHTTP reports whether Jocasta reaches the source over http. Over http,

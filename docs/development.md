@@ -195,7 +195,7 @@ messages, as `cliff.toml` sets. To give a minor release highlights, merge
 - `internal/scanner`: the ICMP sweep, and the reverse DNS, mDNS, NetBIOS,
   DNS-SD and SSDP lookups that name the hosts that answer.
 - `internal/plugin`: sources other than the sweep (RouterOS, OpenWrt,
-  NetFlow, Technitium, Pi-hole, AdGuard Home).
+  UniFi, NetFlow, Technitium, Pi-hole, AdGuard Home).
 - `internal/inventory`: the store. It covers identity resolution, address
   handling, device classification and the change log.
 - `internal/classify`: the rules that guess the type of a device from its

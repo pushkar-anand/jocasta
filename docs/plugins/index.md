@@ -10,6 +10,7 @@ Plugins read what a sweep cannot reach:
 |---|---|---|---|---|
 | [MikroTik RouterOS](routeros.md) | Yes | Yes | Through [NetFlow](netflow.md) | |
 | [OpenWrt](openwrt.md) | Yes | Yes | Through [NetFlow](netflow.md) | |
+| [UniFi Network](unifi.md) | Yes | | | |
 | [NetFlow](netflow.md) | | | Yes | |
 | [Technitium](technitium.md) | | | | Yes |
 | [Pi-hole](pihole.md) | | | | Yes |

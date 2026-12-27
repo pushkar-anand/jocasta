@@ -182,6 +182,7 @@ var sourceKeys = map[string]string{
 	"dhcp_dynamic": "Dynamic lease",
 	"dhcp_comment": "Lease note",
 	"reverse_dns":  "Reverse DNS names",
+	"ssid":         "Wi-Fi network",
 }
 
 // sourceKey gives words for one detail key. A key with no words here must still

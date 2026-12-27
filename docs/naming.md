@@ -6,7 +6,8 @@ Jocasta shows the label instead of all of these names. See
 [Label, group and ignore devices](devices.md).
 
 1. Reverse DNS. Jocasta looks it up for each address that a sweep finds.
-2. A static DHCP lease on your router.
+2. A static DHCP lease on your router, or a name that you gave the device in
+   UniFi.
 3. mDNS. Jocasta asks each address that the sweep finds and that has no
    reverse DNS name.
 4. A dynamic DHCP lease on your router.

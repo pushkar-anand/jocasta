@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/pushkar-anand/jocasta/internal/config"
+	"github.com/pushkar-anand/jocasta/pkg/unifi"
 )
 
 // A router read over plain HTTP gets the password in the clear. So startup
@@ -54,6 +55,41 @@ func TestRouterSourcesWarnAboutPlainHTTP(t *testing.T) {
 	}
 
 	assert.Equal(t, []string{"ap", "gateway"}, warned)
+}
+
+// A UniFi site lists its devices beside the other routers. It is always read
+// over https, so startup does not warn about it.
+func TestRouterSourcesIncludesUniFi(t *testing.T) {
+	t.Parallel()
+
+	cfg := &config.Config{}
+	cfg.Plugins.UniFi = map[string]config.UniFi{
+		"site":  {Enabled: true, Host: "192.0.2.4", APIKey: "test-key"},
+		"spare": {Enabled: false, Host: "203.0.113.1"},
+	}
+
+	var buf bytes.Buffer
+
+	sources, err := routerSources(t.Context(), cfg, slog.New(slog.NewJSONHandler(&buf, nil)))
+	require.NoError(t, err)
+	assert.NotContains(t, buf.String(), slog.LevelWarn.String())
+
+	ds := hostDiscoverers(sources)
+	require.Len(t, ds, 1)
+	assert.Equal(t, "unifi:site", ds[0].Name())
+	assert.Empty(t, topologyReaders(sources))
+}
+
+// An enabled UniFi site with no key and no user can never sign in, so it stops
+// startup.
+func TestRouterSourcesRefusesUniFiWithoutCredentials(t *testing.T) {
+	t.Parallel()
+
+	cfg := &config.Config{}
+	cfg.Plugins.UniFi = map[string]config.UniFi{"site": {Enabled: true, Host: "192.0.2.4"}}
+
+	_, err := routerSources(t.Context(), cfg, slog.New(slog.DiscardHandler))
+	require.ErrorIs(t, err, unifi.ErrNoCredentials)
 }
 
 func TestTrafficReportersBuildsOnlyEnabledInstances(t *testing.T) {

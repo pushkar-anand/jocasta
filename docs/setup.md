@@ -44,6 +44,10 @@ See [MikroTik RouterOS](plugins/routeros.md).
 
 See [OpenWrt](plugins/openwrt.md).
 
+### UniFi Network
+
+See [UniFi Network](plugins/unifi.md).
+
 ## Show what is plugged in where
 
 See [Show what is plugged in where](plugins/topology.md).

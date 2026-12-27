@@ -139,6 +139,22 @@ An [OpenWrt](../plugins/openwrt.md) router or access point.
 | `plugins.openwrt.<instance>.timeout` | duration | `10s` | A duration | The longest one read may take. |
 | `plugins.openwrt.<instance>.topology_only` | bool | `false` | `true`, `false` | Reads only what is connected to this access point. The router lists its devices. See [Show what is plugged in where](../plugins/topology.md). |
 
+### plugins.unifi
+
+One site of a [UniFi Network](../plugins/unifi.md) Application.
+
+| Key | Type | Default | Allowed values | Description |
+|---|---|---|---|---|
+| `plugins.unifi.<instance>.enabled` | bool | `false` | `true`, `false` | Reads this source. |
+| `plugins.unifi.<instance>.host` | string | none, required | An address or host name, without a port | Where the console or server is. |
+| `plugins.unifi.<instance>.port` | int | `443` | 1 to 65535 | The HTTPS port. An application that runs without UniFi OS usually serves `8443`. |
+| `plugins.unifi.<instance>.api_key` | string | empty | A UniFi API key | Signs each request. If it is set, Jocasta does not use `user` and `password`. Jocasta needs either the key or a user. |
+| `plugins.unifi.<instance>.user` | string | empty | A local account | An account that can only view the site is enough. |
+| `plugins.unifi.<instance>.password` | string | empty | Any | The account's password. |
+| `plugins.unifi.<instance>.site` | string | `default` | The internal name of a site | The site to read. See [Read another site](../plugins/unifi.md#read-another-site). |
+| `plugins.unifi.<instance>.insecure` | bool | `false` | `true`, `false` | Skips certificate checks, for UniFi's self-signed certificate. |
+| `plugins.unifi.<instance>.timeout` | duration | `10s` | A duration | The longest one request may take. |
+
 ### plugins.netflow
 
 A [NetFlow](../plugins/netflow.md) listener for a router's flow exports.

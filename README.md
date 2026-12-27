@@ -74,9 +74,9 @@ Some features need a source connected first. The **Needs** column says which.
 
 Sources supported today:
 
-- **Router tables:** MikroTik RouterOS, read over its REST API, and OpenWrt,
-  read over ubus. See [Plugins](docs/plugins/index.md) and
-  [Topology](docs/plugins/topology.md).
+- **Router tables:** MikroTik RouterOS, read over its REST API, OpenWrt, read
+  over ubus, and UniFi Network, read over the API of its web interface. See
+  [Plugins](docs/plugins/index.md) and [Topology](docs/plugins/topology.md).
 - **Router flow exports:** any router that sends NetFlow v5, v9 or IPFIX. See
   [NetFlow](docs/plugins/netflow.md).
 - **DNS query logs:** Technitium DNS Server, Pi-hole v6 and AdGuard Home. See

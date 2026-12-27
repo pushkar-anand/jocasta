@@ -15,6 +15,7 @@ import (
 	"github.com/pushkar-anand/jocasta/pkg/pihole"
 	"github.com/pushkar-anand/jocasta/pkg/routeros"
 	"github.com/pushkar-anand/jocasta/pkg/technitium"
+	"github.com/pushkar-anand/jocasta/pkg/unifi"
 )
 
 // routerSources builds every enabled router, switch and access point, of every
@@ -83,7 +84,7 @@ type routerInstance struct {
 }
 
 // routerConfig is a router kind's config: anything that embeds
-// [config.Source].
+// [config.Source], or builds one.
 type routerConfig interface {
 	Common() config.Source
 }
@@ -102,6 +103,10 @@ func routerInstances(cfg *config.Config) (map[string]routerInstance, error) {
 	}
 
 	if err := addRouterKind(out, "openwrt", cfg.Plugins.OpenWrt, newOpenWrt); err != nil {
+		return nil, err
+	}
+
+	if err := addRouterKind(out, "unifi", cfg.Plugins.UniFi, newUniFi); err != nil {
 		return nil, err
 	}
 
@@ -250,6 +255,30 @@ func newOpenWrt(name string, cfg config.OpenWrt, log *slog.Logger) (plugin.Plugi
 	p, err := plugin.NewOpenWrt(name, client, log, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("plugin openwrt %q: %w", name, err)
+	}
+
+	return p, nil
+}
+
+// newUniFi builds one configured UniFi source.
+func newUniFi(name string, cfg config.UniFi, log *slog.Logger) (plugin.Plugin, error) {
+	client, err := unifi.New(&unifi.Config{
+		Host:     cfg.Host,
+		Port:     cfg.Port,
+		APIKey:   cfg.APIKey,
+		User:     cfg.User,
+		Password: cfg.Password,
+		Site:     cfg.Site,
+		Insecure: cfg.Insecure,
+		Timeout:  cfg.Timeout,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("plugin unifi %q: %w", name, err)
+	}
+
+	p, err := plugin.NewUniFi(name, client, log)
+	if err != nil {
+		return nil, fmt.Errorf("plugin unifi %q: %w", name, err)
 	}
 
 	return p, nil

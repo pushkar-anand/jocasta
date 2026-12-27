@@ -56,6 +56,9 @@ Test the plugin alone: `jocasta plugin run gateway`.
 - RouterOS: the user needs read access. The `www-ssl` service must be on. Or
   the `www` service must be on, with `ssl: false`.
 - OpenWrt: the login needs the [ACL file](../plugins/openwrt.md).
+- UniFi: the account must be local, without two-factor authentication. It
+  needs permission to view the site. See
+  [UniFi Network](../plugins/unifi.md).
 - Technitium: the user of the token needs View on Logs.
 - An environment variable wins over the file. Check both.
 

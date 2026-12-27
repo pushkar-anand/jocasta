@@ -25,6 +25,7 @@ nav:
       - Routers:
           - plugins/routeros.md
           - plugins/openwrt.md
+          - plugins/unifi.md
           - plugins/topology.md
       - plugins/netflow.md
       - DNS resolvers:
@@ -144,6 +145,7 @@ plugins:
           - plugins/index.md
           - plugins/routeros.md
           - plugins/openwrt.md
+          - plugins/unifi.md
           - plugins/topology.md
           - plugins/netflow.md
           - plugins/dns.md

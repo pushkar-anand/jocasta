@@ -104,6 +104,17 @@ plugins:
       insecure: false         # true for uhttpd's self-signed cert
       timeout: "15s"
       topology_only: false    # true for an access point; the router lists the devices
+  unifi:
+    site:                     # one site of a UniFi Network Application; pick a name no other kind uses
+      enabled: false
+      host: "192.0.2.4"
+      port: 443               # 8443 for an application that runs without UniFi OS
+      api_key: "change-me"    # or leave it empty, and set user and password
+      user: ""                # a local account that can only view
+      password: ""
+      site: "default"         # the internal name, from the address of the web interface
+      insecure: true          # UniFi serves a self-signed cert unless you install one
+      timeout: "15s"
   netflow:
     gateway:
       enabled: true
